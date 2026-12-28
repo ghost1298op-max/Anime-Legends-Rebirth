@@ -71,7 +71,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Anime-Legends-Rebirth-ISO
-          path: |
-            AnimeLegendsRebirth.iso
-            EBOOT.PBP
-            rebirth.elf
+          path: AnimeLegendsRebirth.iso
