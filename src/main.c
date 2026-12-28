@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include <pspkernel.h>
 #include <pspdisplay.h>
 #include <pspgu.h>
