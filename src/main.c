@@ -35,7 +35,100 @@ static const float cube[36][3] = {
 
 static float camShake = 0.0f;
 static float animPhase = 0.0f;
-static int language = 0; /* 0=English, 1=Arabic */
+static int language = 0;
+
+/* ---------- Tiny 5x7 bitmap font ---------- */
+static const unsigned char font5x7[96][5] = {
+    /* 32 space */ {0,0,0,0,0},
+    /* ! */ {0,0,0x5F,0,0},
+    /* " */ {0,7,0,7,0},
+    /* # */ {0x14,0x7F,0x14,0x7F,0x14},
+    /* $ */ {0x24,0x2A,0x7F,0x2A,0x12},
+    /* % */ {0x23,0x13,0x08,0x64,0x62},
+    /* & */ {0x36,0x49,0x55,0x22,0x50},
+    /* ' */ {0,5,3,0,0},
+    /* ( */ {0,0x1C,0x22,0x41,0,0},
+    /* ) */ {0,0x41,0x22,0x1C,0},
+    /* * */ {0x14,0x08,0x3E,0x08,0x14},
+    /* + */ {0x08,0x08,0x3E,0x08,0x08},
+    /* , */ {0,0x50,0x30,0,0},
+    /* - */ {0x08,0x08,0x08,0x08,0x08},
+    /* . */ {0,0x60,0x60,0,0},
+    /* / */ {0x20,0x10,0x08,0x04,0x02},
+    /* 0 */ {0x3E,0x51,0x49,0x45,0x3E},
+    /* 1 */ {0,0x42,0x7F,0x40,0},
+    /* 2 */ {0x42,0x61,0x51,0x49,0x46},
+    /* 3 */ {0x21,0x41,0x45,0x4B,0x31},
+    /* 4 */ {0x18,0x14,0x12,0x7F,0x10},
+    /* 5 */ {0x27,0x45,0x45,0x45,0x39},
+    /* 6 */ {0x3C,0x4A,0x49,0x49,0x30},
+    /* 7 */ {0x01,0x71,0x09,0x05,0x03},
+    /* 8 */ {0x36,0x49,0x49,0x49,0x36},
+    /* 9 */ {0x06,0x49,0x49,0x29,0x1E},
+    /* : */ {0,0x36,0x36,0,0},
+    /* ; */ {0,0x56,0x36,0,0},
+    /* < */ {0x08,0x14,0x22,0x41,0},
+    /* = */ {0x14,0x14,0x14,0x14,0x14},
+    /* > */ {0,0x41,0x22,0x14,0x08},
+    /* ? */ {0x02,0x01,0x51,0x09,0x06},
+    /* @ */ {0x32,0x49,0x79,0x41,0x3E},
+    /* A */ {0x7E,0x11,0x11,0x11,0x7E},
+    /* B */ {0x7F,0x49,0x49,0x49,0x36},
+    /* C */ {0x3E,0x41,0x41,0x41,0x22},
+    /* D */ {0x7F,0x41,0x41,0x22,0x1C},
+    /* E */ {0x7F,0x49,0x49,0x49,0x41},
+    /* F */ {0x7F,0x09,0x09,0x09,0x01},
+    /* G */ {0x3E,0x41,0x49,0x49,0x7A},
+    /* H */ {0x7F,0x08,0x08,0x08,0x7F},
+    /* I */ {0,0x41,0x7F,0x41,0},
+    /* J */ {0x20,0x40,0x41,0x3F,0x01},
+    /* K */ {0x7F,0x08,0x14,0x22,0x41},
+    /* L */ {0x7F,0x40,0x40,0x40,0x40},
+    /* M */ {0x7F,0x02,0x0C,0x02,0x7F},
+    /* N */ {0x7F,0x04,0x08,0x10,0x7F},
+    /* O */ {0x3E,0x41,0x41,0x41,0x3E},
+    /* P */ {0x7F,0x09,0x09,0x09,0x06},
+    /* Q */ {0x3E,0x41,0x51,0x21,0x5E},
+    /* R */ {0x7F,0x09,0x19,0x29,0x46},
+    /* S */ {0x46,0x49,0x49,0x49,0x31},
+    /* T */ {0x01,0x01,0x7F,0x01,0x01},
+    /* U */ {0x3F,0x40,0x40,0x40,0x3F},
+    /* V */ {0x1F,0x20,0x40,0x20,0x1F},
+    /* W */ {0x3F,0x40,0x38,0x40,0x3F},
+    /* X */ {0x63,0x14,0x08,0x14,0x63},
+    /* Y */ {0x07,0x08,0x70,0x08,0x07},
+    /* Z */ {0x61,0x51,0x49,0x45,0x43}
+};
+
+static void drawText(const char *str, float x, float y, unsigned int color) {
+    int c, i, j;
+    float cx = x;
+    for (int n = 0; str[n]; n++) {
+        c = (unsigned char)str[n];
+        if (c >= 'a' && c <= 'z') c -= 32;
+        if (c < 32 || c > 90) { cx += 8; continue; }
+        const unsigned char *g = font5x7[c - 32];
+        for (i = 0; i < 5; i++) {
+            unsigned char col = g[i];
+            for (j = 0; j < 7; j++) {
+                if (col & (1 << j)) {
+                    Vertex *v = (Vertex *)sceGuGetMemory(sizeof(Vertex) * 6);
+                    if (v) {
+                        float px = cx + i * 2.0f, py = y + j * 2.0f;
+                        v[0] = (Vertex){color, px, py, 0};
+                        v[1] = (Vertex){color, px+2, py, 0};
+                        v[2] = (Vertex){color, px+2, py+2, 0};
+                        v[3] = (Vertex){color, px, py, 0};
+                        v[4] = (Vertex){color, px+2, py+2, 0};
+                        v[5] = (Vertex){color, px, py+2, 0};
+                        sceGumDrawArray(GU_TRIANGLES, GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_2D, 6, 0, v);
+                    }
+                }
+            }
+        }
+        cx += 8;
+    }
+}
 
 static void drawBox(float x, float y, float z, float sx, float sy, float sz, unsigned int color) {
     Vertex *v = (Vertex *)sceGuGetMemory(sizeof(Vertex) * 36);
@@ -48,23 +141,6 @@ static void drawBox(float x, float y, float z, float sx, float sy, float sz, uns
     }
     sceGumPushMatrix(); sceGumTranslate(&pos); sceGumScale(&scale);
     sceGumDrawArray(GU_TRIANGLES, GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_3D, 36, 0, v);
-    sceGumPopMatrix();
-}
-
-static void drawOcta(float x, float y, float z, float r, unsigned int color) {
-    Vertex *v = (Vertex *)sceGuGetMemory(sizeof(Vertex) * 24);
-    ScePspFVector3 pos = {x, y, z};
-    float p[24][3] = {
-        {0,r,0},{-r,0,0},{0,0,-r},{0,r,0},{0,0,-r},{r,0,0},
-        {0,r,0},{r,0,0},{0,0,r},{0,r,0},{0,0,r},{-r,0,0},
-        {0,-r,0},{-r,0,0},{0,0,-r},{0,-r,0},{0,0,-r},{r,0,0},
-        {0,-r,0},{r,0,0},{0,0,r},{0,-r,0},{0,0,r},{-r,0,0}
-    };
-    int i;
-    if (!v) return;
-    for (i = 0; i < 24; i++) { v[i].color = color; v[i].x = p[i][0]; v[i].y = p[i][1]; v[i].z = p[i][2]; }
-    sceGumPushMatrix(); sceGumTranslate(&pos);
-    sceGumDrawArray(GU_TRIANGLES, GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_3D, 24, 0, v);
     sceGumPopMatrix();
 }
 
@@ -127,18 +203,13 @@ static void drawFighter(float x, float z, float facing, int player,
     drawBox(0.0f, 0.54f + bob, 0.0f, 0.68f, 0.10f, 0.40f, belt);
     drawBox(0.0f, 0.54f + bob, 0.22f, 0.12f, 0.12f, 0.04f, accent);
 
-    drawOcta(0.0f, 1.66f + bob, 0.0f, 0.26f, skin);
-    drawOcta(0.0f, 1.92f + bob, 0.0f, 0.30f, hair);
-    drawBox(-0.24f, 1.80f + bob, 0.0f, 0.12f, 0.26f, 0.38f, hair);
-    drawBox( 0.24f, 1.80f + bob, 0.0f, 0.12f, 0.26f, 0.38f, hair);
-    drawBox(-0.16f, 2.06f + bob, 0.0f, 0.18f, 0.20f, 0.22f, hair);
-    drawBox( 0.02f, 2.10f + bob, 0.0f, 0.18f, 0.22f, 0.22f, hair);
-    drawBox( 0.18f, 2.04f + bob, 0.0f, 0.16f, 0.18f, 0.22f, hair);
-    if (player) {
-        drawBox(0.10f, 2.10f + bob, -0.13f, 0.10f, 0.05f, 0.05f, accent);
-        drawBox(-0.23f, 1.94f + bob, -0.18f, 0.06f, 0.11f, 0.04f, accent);
-    }
+    /* Head + Hair (kept simple to prevent overlap artifacts) */
+    drawBox(0.0f, 1.66f + bob, 0.0f, 0.46f, 0.46f, 0.42f, skin);
+    drawBox(0.0f, 1.92f + bob, 0.0f, 0.54f, 0.20f, 0.46f, hair);
+    drawBox(-0.23f, 1.80f + bob, 0.0f, 0.12f, 0.26f, 0.38f, hair);
+    drawBox( 0.23f, 1.80f + bob, 0.0f, 0.12f, 0.26f, 0.38f, hair);
 
+    /* Face */
     drawBox(-0.10f, 1.68f + bob, 0.22f, 0.08f, 0.04f, 0.025f, 0xFF181820);
     drawBox( 0.10f, 1.68f + bob, 0.22f, 0.08f, 0.04f, 0.025f, 0xFF181820);
     drawBox( 0.00f, 1.57f + bob, 0.22f, 0.10f, 0.025f, 0.025f, 0xFF6B3F3F);
@@ -146,27 +217,32 @@ static void drawFighter(float x, float z, float facing, int player,
     sceGumPopMatrix();
 }
 
+/* Clean, non-overlapping outdoor stage (no Z-fighting) */
 static void drawArena(void) {
     int i;
-    drawBox(0.0f, -0.20f, 0.0f, 100.0f, 0.30f, 100.0f, 0xFF3D7A3D);
-    drawBox(0.0f, -0.04f, 0.0f, 30.0f, 0.06f, 30.0f, 0xFF5AA45A);
+    /* Sky glow horizon */
+    drawBox(0.0f, -0.60f, 0.0f, 200.0f, 0.50f, 200.0f, 0xFF3A7D3A); /* deep green ground */
+    drawBox(0.0f, -0.05f, 0.0f, 34.0f, 0.08f, 34.0f, 0xFF64B064);   /* arena mat */
+    /* White lines */
     for (i = -2; i <= 2; i++) {
-        drawBox((float)i * 9.0f, -0.03f, -15.5f, 8.0f, 0.04f, 0.6f, 0xFFE8E8E8);
-        drawBox((float)i * 9.0f, -0.03f,  15.5f, 8.0f, 0.04f, 0.6f, 0xFFE8E8E8);
-        drawBox(-15.5f, -0.03f, (float)i * 9.0f, 0.6f, 0.04f, 8.0f, 0xFFE8E8E8);
-        drawBox( 15.5f, -0.03f, (float)i * 9.0f, 0.6f, 0.04f, 8.0f, 0xFFE8E8E8);
+        drawBox((float)i * 10.0f, 0.00f, -17.5f, 9.0f, 0.02f, 0.5f, 0xFFE8E8E8);
+        drawBox((float)i * 10.0f, 0.00f,  17.5f, 9.0f, 0.02f, 0.5f, 0xFFE8E8E8);
+        drawBox(-17.5f, 0.00f, (float)i * 10.0f, 0.5f, 0.02f, 9.0f, 0xFFE8E8E8);
+        drawBox( 17.5f, 0.00f, (float)i * 10.0f, 0.5f, 0.02f, 9.0f, 0xFFE8E8E8);
     }
-    drawBox(-22.0f, 2.0f, -35.0f, 18.0f, 9.0f, 8.0f, 0xFF3B4F6B);
-    drawBox( 22.0f, 2.0f, -35.0f, 18.0f, 9.0f, 8.0f, 0xFF3B4F6B);
-    drawBox(  0.0f, 1.5f, -40.0f, 22.0f, 6.0f, 7.0f, 0xFF334763);
+    /* Pillars */
     for (i = -1; i <= 1; i += 2) {
-        drawBox((float)i * 16.0f, 1.8f, -16.0f, 0.6f, 3.8f, 0.6f, 0xFFDADAE8);
-        drawBox((float)i * 16.0f, 1.8f,  16.0f, 0.6f, 3.8f, 0.6f, 0xFFDADAE8);
-        drawBox((float)i * 9.0f, 1.8f, -16.0f, 0.6f, 3.8f, 0.6f, 0xFFDADAE8);
+        drawBox((float)i * 16.5f, 2.0f, -17.0f, 0.8f, 4.0f, 0.8f, 0xFFDADAE8);
+        drawBox((float)i * 16.5f, 2.0f,  17.0f, 0.8f, 4.0f, 0.8f, 0xFFDADAE8);
+        drawBox((float)i * 9.5f,  2.0f, -17.0f, 0.8f, 4.0f, 0.8f, 0xFFDADAE8);
     }
+    /* Back wall pillars + mountains (far) */
+    drawBox(-24.0f, 3.0f, -40.0f, 20.0f, 11.0f, 8.0f, 0xFF4C668A);
+    drawBox( 24.0f, 3.0f, -40.0f, 20.0f, 11.0f, 8.0f, 0xFF4C668A);
+    drawBox(  0.0f, 2.0f, -45.0f, 26.0f, 8.0f, 8.0f, 0xFF415A7A);
 }
 
-/* Sound */
+/* ---------- Sound ---------- */
 static int soundCh[3] = {-1,-1,-1};
 static short pcmBuf[3][2048] __attribute__((aligned(64)));
 static void initSound(void) {
@@ -186,6 +262,7 @@ static void playSound(int ch, float freq, int len) {
         sceAudioOutputPannedBlocking(soundCh[ch], PSP_AUDIO_VOLUME_MAX, PSP_AUDIO_VOLUME_MAX, pcmBuf[ch]);
 }
 
+/* ---------- HUD ---------- */
 static void drawHud(int hp1, int hp2, int round, int wins1, int wins2, int timeLeft) {
     Vertex *v;
     sceGuDisable(GU_DEPTH_TEST);
@@ -194,26 +271,26 @@ static void drawHud(int hp1, int hp2, int round, int wins1, int wins2, int timeL
     sceGumMatrixMode(GU_VIEW); sceGumLoadIdentity();
     sceGumMatrixMode(GU_MODEL); sceGumLoadIdentity();
 
+    /* Health bars */
     v = (Vertex *)sceGuGetMemory(sizeof(Vertex) * 12);
     if (v) {
-        v[0] = (Vertex){0xFF333333, 10, 250, 0}; v[1] = (Vertex){0xFF333333, 210, 250, 0}; v[2] = (Vertex){0xFF333333, 210, 262, 0};
-        v[3] = (Vertex){0xFF333333, 10, 250, 0}; v[4] = (Vertex){0xFF333333, 210, 262, 0}; v[5] = (Vertex){0xFF333333, 10, 262, 0};
+        v[0] = (Vertex){0xFF333333, 10, 248, 0}; v[1] = (Vertex){0xFF333333, 210, 248, 0}; v[2] = (Vertex){0xFF333333, 210, 262, 0};
+        v[3] = (Vertex){0xFF333333, 10, 248, 0}; v[4] = (Vertex){0xFF333333, 210, 262, 0}; v[5] = (Vertex){0xFF333333, 10, 262, 0};
         float w1 = 200.0f * hp1 / 100.0f;
-        v[6] = (Vertex){0xFF2050FF, 10, 250, 0}; v[7] = (Vertex){0xFF2050FF, 10+w1, 250, 0}; v[8] = (Vertex){0xFF2050FF, 10+w1, 262, 0};
-        v[9] = (Vertex){0xFF2050FF, 10, 250, 0}; v[10] = (Vertex){0xFF2050FF, 10+w1, 262, 0}; v[11] = (Vertex){0xFF2050FF, 10, 262, 0};
+        v[6] = (Vertex){0xFF2050FF, 10, 248, 0}; v[7] = (Vertex){0xFF2050FF, 10+w1, 248, 0}; v[8] = (Vertex){0xFF2050FF, 10+w1, 262, 0};
+        v[9] = (Vertex){0xFF2050FF, 10, 248, 0}; v[10] = (Vertex){0xFF2050FF, 10+w1, 262, 0}; v[11] = (Vertex){0xFF2050FF, 10, 262, 0};
         sceGumDrawArray(GU_TRIANGLES, GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_2D, 12, 0, v);
     }
     v = (Vertex *)sceGuGetMemory(sizeof(Vertex) * 12);
     if (v) {
-        v[0] = (Vertex){0xFF333333, 270, 250, 0}; v[1] = (Vertex){0xFF333333, 470, 250, 0}; v[2] = (Vertex){0xFF333333, 470, 262, 0};
-        v[3] = (Vertex){0xFF333333, 270, 250, 0}; v[4] = (Vertex){0xFF333333, 470, 262, 0}; v[5] = (Vertex){0xFF333333, 270, 262, 0};
+        v[0] = (Vertex){0xFF333333, 270, 248, 0}; v[1] = (Vertex){0xFF333333, 470, 248, 0}; v[2] = (Vertex){0xFF333333, 470, 262, 0};
+        v[3] = (Vertex){0xFF333333, 270, 248, 0}; v[4] = (Vertex){0xFF333333, 470, 262, 0}; v[5] = (Vertex){0xFF333333, 270, 262, 0};
         float w2 = 200.0f * hp2 / 100.0f;
-        v[6] = (Vertex){0xFFFF4030, 270, 250, 0}; v[7] = (Vertex){0xFFFF4030, 270+w2, 250, 0}; v[8] = (Vertex){0xFFFF4030, 270+w2, 262, 0};
-        v[9] = (Vertex){0xFFFF4030, 270, 250, 0}; v[10] = (Vertex){0xFFFF4030, 270+w2, 262, 0}; v[11] = (Vertex){0xFFFF4030, 270, 262, 0};
+        v[6] = (Vertex){0xFFFF4030, 270, 248, 0}; v[7] = (Vertex){0xFFFF4030, 270+w2, 248, 0}; v[8] = (Vertex){0xFFFF4030, 270+w2, 262, 0};
+        v[9] = (Vertex){0xFFFF4030, 270, 248, 0}; v[10] = (Vertex){0xFFFF4030, 270+w2, 262, 0}; v[11] = (Vertex){0xFFFF4030, 270, 262, 0};
         sceGumDrawArray(GU_TRIANGLES, GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_2D, 12, 0, v);
     }
-
-    /* Time bar (middle bottom) */
+    /* Timer bar */
     v = (Vertex *)sceGuGetMemory(sizeof(Vertex) * 6);
     if (v) {
         float w = 120.0f * timeLeft / 60.0f;
@@ -221,13 +298,13 @@ static void drawHud(int hp1, int hp2, int round, int wins1, int wins2, int timeL
         v[3] = (Vertex){0xFFFFFF00, 180, 10, 0}; v[4] = (Vertex){0xFFFFFF00, 180+w, 18, 0}; v[5] = (Vertex){0xFFFFFF00, 180, 18, 0};
         sceGumDrawArray(GU_TRIANGLES, GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_2D, 6, 0, v);
     }
-    /* Round wins pips */
+    /* Pips for wins */
     for (int i = 0; i < wins1; i++) {
         v = (Vertex *)sceGuGetMemory(sizeof(Vertex) * 6);
         if (v) {
             float x = 15.0f + i * 14.0f;
-            v[0] = (Vertex){0xFF00D0FF, x, 232, 0}; v[1] = (Vertex){0xFF00D0FF, x+10, 232, 0}; v[2] = (Vertex){0xFF00D0FF, x+10, 242, 0};
-            v[3] = (Vertex){0xFF00D0FF, x, 232, 0}; v[4] = (Vertex){0xFF00D0FF, x+10, 242, 0}; v[5] = (Vertex){0xFF00D0FF, x, 242, 0};
+            v[0] = (Vertex){0xFF00D0FF, x, 230, 0}; v[1] = (Vertex){0xFF00D0FF, x+10, 230, 0}; v[2] = (Vertex){0xFF00D0FF, x+10, 240, 0};
+            v[3] = (Vertex){0xFF00D0FF, x, 230, 0}; v[4] = (Vertex){0xFF00D0FF, x+10, 240, 0}; v[5] = (Vertex){0xFF00D0FF, x, 240, 0};
             sceGumDrawArray(GU_TRIANGLES, GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_2D, 6, 0, v);
         }
     }
@@ -235,12 +312,21 @@ static void drawHud(int hp1, int hp2, int round, int wins1, int wins2, int timeL
         v = (Vertex *)sceGuGetMemory(sizeof(Vertex) * 6);
         if (v) {
             float x = 445.0f - i * 14.0f;
-            v[0] = (Vertex){0xFFFF6040, x, 232, 0}; v[1] = (Vertex){0xFFFF6040, x+10, 232, 0}; v[2] = (Vertex){0xFFFF6040, x+10, 242, 0};
-            v[3] = (Vertex){0xFFFF6040, x, 232, 0}; v[4] = (Vertex){0xFFFF6040, x+10, 242, 0}; v[5] = (Vertex){0xFFFF6040, x, 242, 0};
+            v[0] = (Vertex){0xFFFF6040, x, 230, 0}; v[1] = (Vertex){0xFFFF6040, x+10, 230, 0}; v[2] = (Vertex){0xFFFF6040, x+10, 240, 0};
+            v[3] = (Vertex){0xFFFF6040, x, 230, 0}; v[4] = (Vertex){0xFFFF6040, x+10, 240, 0}; v[5] = (Vertex){0xFFFF6040, x, 240, 0};
             sceGumDrawArray(GU_TRIANGLES, GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_2D, 6, 0, v);
         }
     }
-    (void)round;
+
+    /* Text */
+    char buf[32];
+    sprintf(buf, "ROUND %d", round);
+    drawText(buf, 200, 236, 0xFFFFFFFF);
+    sprintf(buf, "%02d", timeLeft);
+    drawText(buf, 228, 20, 0xFFFFFF00);
+    drawText("P1", 12, 230, 0xFF40A0FF);
+    drawText("P2", 444, 230, 0xFFFF6040);
+
     sceGuEnable(GU_DEPTH_TEST);
 }
 
@@ -260,7 +346,7 @@ static void drawOverlay(unsigned int col) {
     sceGuEnable(GU_DEPTH_TEST);
 }
 
-static void drawMenu(int selected) {
+static void drawMenu(int selected, int roundsToWin) {
     Vertex *v;
     sceGuDisable(GU_DEPTH_TEST);
     sceGumMatrixMode(GU_PROJECTION); sceGumLoadIdentity();
@@ -277,7 +363,29 @@ static void drawMenu(int selected) {
             sceGumDrawArray(GU_TRIANGLES, GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_2D, 6, 0, v);
         }
     }
+    drawText("ANIME LEGENDS REBIRTH", 140, 240, 0xFFFFFFFF);
+    drawText("START FIGHT", 160, 208, 0xFFFFFFFF);
+    drawText("LANGUAGE", 160, 172, 0xFFFFFFFF);
+    char buf[24];
+    sprintf(buf, "ROUNDS BEST %d", roundsToWin * 2 + 1);
+    drawText(buf, 160, 136, 0xFFFFFFFF);
+    drawText("EXIT", 160, 100, 0xFFFFFFFF);
+    drawText("ARROWS=MOVE  X=SELECT", 130, 30, 0xFFCCCCCC);
     sceGuEnable(GU_DEPTH_TEST);
+}
+
+/* Player-to-player physical separation */
+static void resolveCollision(float *px, float *pz, float *ex, float *ez, float minDist) {
+    float dx = *ex - *px, dz = *ez - *pz;
+    float d = sqrtf(dx*dx + dz*dz);
+    if (d < minDist && d > 0.0001f) {
+        float overlap = (minDist - d) * 0.5f;
+        float nx = dx / d, nz = dz / d;
+        *px -= nx * overlap;
+        *pz -= nz * overlap;
+        *ex += nx * overlap;
+        *ez += nz * overlap;
+    }
 }
 
 int main(void) {
@@ -290,12 +398,11 @@ int main(void) {
     int attacking = 0, enemyAttacking = 0, blocking = 0;
     int attackCooldown = 0, enemyCooldown = 0, hitstop = 0;
     int hurtTimer = 0, enemyHurtTimer = 0;
-    float camX = 0.0f, camZ = 14.0f;
+    float camX = 0.0f, camZ = 10.5f;
     int playerWalk = 0, enemyWalk = 0;
 
-    /* Match / rounds system */
     int wins1 = 0, wins2 = 0;
-    int roundsToWin = 2; /* best of 3 */
+    int roundsToWin = 2;
     int roundTime = 60;
     int timeCounter = 0;
     int roundOver = 0, roundOverTimer = 0, roundWinner = 0;
@@ -319,7 +426,7 @@ int main(void) {
     sceGuDepthFunc(GU_GEQUAL);
     sceGuDisable(GU_CULL_FACE);
     sceGuDisable(GU_TEXTURE_2D);
-    sceGuClearColor(0xFF87CEEB);
+    sceGuClearColor(0xFF6FB8F0);
     sceGuClearDepth(0);
     sceGuClear(GU_COLOR_BUFFER_BIT | GU_DEPTH_BUFFER_BIT);
     sceGuFinish(); sceGuSync(0, 0);
@@ -339,7 +446,7 @@ int main(void) {
             if ((pad.Buttons & PSP_CTRL_CROSS) && !(lastPad.Buttons & PSP_CTRL_CROSS)) {
                 if (menuSel == 0) {
                     state = 1;
-                    playerX=-3; playerZ=3; enemyX=3; enemyZ=-3;
+                    playerX=-3.0f; playerZ=3.0f; enemyX=3.0f; enemyZ=-3.0f;
                     playerHp=100; enemyHp=100;
                     wins1=0; wins2=0; roundNum=1; matchOver=0; roundOver=0;
                     timeCounter = roundTime * 60;
@@ -354,10 +461,9 @@ int main(void) {
                 roundOverTimer--;
                 if (roundOverTimer <= 0) {
                     if (matchOver) {
-                        state = 0; /* back to menu after match */
+                        state = 0;
                     } else {
-                        /* next round */
-                        playerX=-3; playerZ=3; enemyX=3; enemyZ=-3;
+                        playerX=-3.0f; playerZ=3.0f; enemyX=3.0f; enemyZ=-3.0f;
                         playerHp=100; enemyHp=100;
                         roundOver = 0;
                         roundNum++;
@@ -381,10 +487,6 @@ int main(void) {
                         playerX += (mvx * sideX + mvz * (dx/dist)) * 0.075f;
                         playerZ += (mvx * sideZ + mvz * (dz/dist)) * 0.075f;
                         if (fabsf(mvx) > 0.1f || fabsf(mvz) > 0.1f) playerWalk = 1;
-                        if (playerX < -14.0f) playerX = -14.0f;
-                        if (playerX >  14.0f) playerX =  14.0f;
-                        if (playerZ < -14.0f) playerZ = -14.0f;
-                        if (playerZ >  14.0f) playerZ =  14.0f;
                     }
                     if ((pad.Buttons & PSP_CTRL_RTRIGGER) && !(lastPad.Buttons & PSP_CTRL_RTRIGGER) && playerJumpY == 0.0f) {
                         playerVelY = 0.20f;
@@ -399,11 +501,11 @@ int main(void) {
                     }
                     if (attackCooldown > 0) attackCooldown--;
                     if (attacking && attackCooldown == (attacking == 1 ? 10 : 18)) {
-                        float range = (attacking == 1) ? 1.35f : 1.7f;
+                        float range = (attacking == 1) ? 1.4f : 1.8f;
                         if (dist < range && enemyHp > 0) {
                             enemyHp -= (attacking == 1) ? 10 : 16;
                             if (enemyHp < 0) enemyHp = 0;
-                            hitstop = 5; camShake = 0.25f; enemyHurtTimer = 8;
+                            hitstop = 5; camShake = 0.20f; enemyHurtTimer = 8;
                             playSound(0, 120.0f, 128);
                         }
                     }
@@ -412,9 +514,9 @@ int main(void) {
 
                     enemyWalk = 0;
                     if (enemyHp > 0 && !enemyAttacking) {
-                        if (dist > 1.8f) {
-                            enemyX += dx / dist * 0.035f;
-                            enemyZ += dz / dist * 0.035f;
+                        if (dist > 1.9f) {
+                            enemyX += dx / dist * 0.032f;
+                            enemyZ += dz / dist * 0.032f;
                             enemyWalk = 1;
                         } else if (enemyCooldown == 0) {
                             enemyAttacking = 1; enemyCooldown = 45;
@@ -425,27 +527,38 @@ int main(void) {
                         if (dist < 1.6f) {
                             int dmg = blocking ? 2 : 9;
                             playerHp -= dmg; if (playerHp < 0) playerHp = 0;
-                            hitstop = 5; camShake = 0.2f; hurtTimer = 8;
+                            hitstop = 5; camShake = 0.18f; hurtTimer = 8;
                             playSound(1, 90.0f, 128);
                         }
                     }
                     if (enemyAttacking && enemyCooldown == 0) enemyAttacking = 0;
                     if (hurtTimer > 0) hurtTimer--;
 
+                    /* Prevent overlap */
+                    resolveCollision(&playerX, &playerZ, &enemyX, &enemyZ, 1.15f);
+
+                    /* Clamp inside arena */
+                    if (playerX < -15.0f) playerX = -15.0f;
+                    if (playerX >  15.0f) playerX =  15.0f;
+                    if (playerZ < -15.0f) playerZ = -15.0f;
+                    if (playerZ >  15.0f) playerZ =  15.0f;
+                    if (enemyX < -15.0f) enemyX = -15.0f;
+                    if (enemyX >  15.0f) enemyX =  15.0f;
+                    if (enemyZ < -15.0f) enemyZ = -15.0f;
+                    if (enemyZ >  15.0f) enemyZ =  15.0f;
+
                     /* Timer */
                     timeCounter--;
                     if (timeCounter <= 0) {
                         timeCounter = 0;
-                        roundOver = 1;
-                        roundOverTimer = 120;
+                        roundOver = 1; roundOverTimer = 120;
                         roundWinner = (playerHp >= enemyHp) ? 1 : 2;
                         if (roundWinner == 1) wins1++; else wins2++;
                         if (wins1 >= roundsToWin || wins2 >= roundsToWin) matchOver = 1;
                     }
 
                     if (playerHp <= 0 || enemyHp <= 0) {
-                        roundOver = 1;
-                        roundOverTimer = 120;
+                        roundOver = 1; roundOverTimer = 120;
                         roundWinner = (enemyHp <= 0) ? 1 : 2;
                         if (roundWinner == 1) wins1++; else wins2++;
                         if (wins1 >= roundsToWin || wins2 >= roundsToWin) matchOver = 1;
@@ -463,28 +576,28 @@ int main(void) {
 
         /* Render */
         sceGuStart(GU_DIRECT, displayList);
-        sceGuClearColor(0xFF87CEEB);
+        sceGuClearColor(0xFF6FB8F0);
         sceGuClearDepth(0);
         sceGuClear(GU_COLOR_BUFFER_BIT | GU_DEPTH_BUFFER_BIT);
 
         if (state == 0) {
-            drawMenu(menuSel);
+            drawMenu(menuSel, roundsToWin);
         } else {
-            /* Smooth fixed-center camera */
+            /* Camera low behind player, follows midpoint gently */
             float midX = (playerX + enemyX) * 0.5f;
             float midZ = (playerZ + enemyZ) * 0.5f;
-            camX += (midX - camX) * 0.04f;       /* slow follow = stable */
-            camZ += (midZ + 14.0f - camZ) * 0.04f;
+            camX += (midX - camX) * 0.03f;
+            camZ += (midZ + 10.5f - camZ) * 0.03f;
             float shakeX = (camShake > 0.001f) ? (sinf(animPhase * 97.0f) * camShake) : 0.0f;
             float shakeY = (camShake > 0.001f) ? (cosf(animPhase * 71.0f) * camShake) : 0.0f;
             if (camShake > 0.0f) camShake *= 0.85f;
 
             sceGumMatrixMode(GU_PROJECTION); sceGumLoadIdentity();
-            sceGumPerspective(46.0f, 16.0f / 9.0f, 0.5f, 200.0f);
+            sceGumPerspective(42.0f, 16.0f / 9.0f, 0.5f, 250.0f);
             sceGumMatrixMode(GU_VIEW); sceGumLoadIdentity();
             {
-                ScePspFVector3 eye = {camX + shakeX, 6.0f + shakeY, camZ};
-                ScePspFVector3 center = {midX, 1.0f, midZ};
+                ScePspFVector3 eye = {camX + shakeX, 3.2f + shakeY, camZ};
+                ScePspFVector3 center = {midX, 1.15f, midZ};
                 ScePspFVector3 up = {0.0f, 1.0f, 0.0f};
                 sceGumLookAt(&eye, &center, &up);
             }
@@ -499,8 +612,10 @@ int main(void) {
             if (roundOver) {
                 if (matchOver) {
                     drawOverlay((wins1 > wins2) ? 0xAA004400 : 0xAA440000);
+                    drawText((wins1 > wins2) ? "YOU WIN" : "YOU LOSE", 190, 130, 0xFFFFFFFF);
                 } else {
                     drawOverlay(0xAA222266);
+                    drawText("K.O.", 220, 130, 0xFFFFFFFF);
                 }
             }
         }
