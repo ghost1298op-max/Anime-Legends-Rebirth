@@ -6,7 +6,7 @@ CFLAGS = -O2 -G0 -Wall
 CXXFLAGS = $(CFLAGS)
 ASFLAGS = $(CFLAGS)
 
-LIBS = -lpspgum -lpspgu -lm
+LIBS = -lpspgum -lpspgu -lpspaudio -lm
 
 BUILD_PRX = 0
 EXTRA_TARGETS = EBOOT.PBP
