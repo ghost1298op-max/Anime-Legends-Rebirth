@@ -38,6 +38,8 @@ static const float cube[36][3] = {
 
 static float camShake = 0.0f;
 static float animPhase = 0.0f;
+static int language = 0; /* 0 = English, 1 = Arabic */
+static int difficulty = 1; /* 0 Easy, 1 Normal, 2 Hard */
 
 static void drawBox(float x, float y, float z,
                     float sx, float sy, float sz, unsigned int color)
@@ -62,19 +64,23 @@ static void drawBox(float x, float y, float z,
     sceGumPopMatrix();
 }
 
-/* Draw fighter facing direction (facing = 0 means +Z away from camera) */
+/* Improved fighter: facingAngle=0 faces +Z (towards camera), PI faces -Z (away) */
 static void drawFighter(float x, float z, float facingAngle,
                         int player, int attacking, int blocking, int hurt)
 {
-    unsigned int jacket = player ? 0xFF2020B8 : 0xFFB05A20;
-    unsigned int dark = 0xFF20202A;
-    unsigned int hair = player ? 0xFF181820 : 0xFF303038;
-    unsigned int skin = hurt ? 0xFFFFA0A0 : 0xFFE6B99A;
-    unsigned int accent = player ? 0xFF3030FF : 0xFFFFA040;
+    unsigned int jacket = player ? 0xFF1E46B4 : 0xFFB43C1E;
+    unsigned int pants  = 0xFF1B1B24;
+    unsigned int hair   = player ? 0xFF17171F : 0xFF3A2C28;
+    unsigned int skin   = hurt ? 0xFFFF9A9A : 0xFFE8BC9E;
+    unsigned int accent = player ? 0xFF4C8DFF : 0xFFFFB347;
+    unsigned int belt   = 0xFF666677;
+    unsigned int shoe   = 0xFF0E0E14;
 
-    float bob = sinf(animPhase + (player ? 0.0f : 1.5f)) * 0.03f;
-    float reach = attacking ? 1.05f : (blocking ? 0.10f : 0.48f);
-    float armY = attacking ? 0.95f : 0.88f;
+    float bob = sinf(animPhase + (player ? 0.0f : 1.5f)) * 0.025f;
+    float reach = attacking ? 1.05f : (blocking ? 0.12f : 0.45f);
+    float armX  = attacking ? 0.30f : 0.42f;
+    float armY  = attacking ? 1.00f : 0.86f;
+    float lean  = attacking ? 0.08f : 0.0f;
 
     ScePspFVector3 pos = {x, 0.0f, z};
     ScePspFVector3 rot = {0.0f, facingAngle, 0.0f};
@@ -83,11 +89,11 @@ static void drawFighter(float x, float z, float facingAngle,
     sceGumTranslate(&pos);
     sceGumRotateXYZ(&rot);
 
-    /* Shadow (flat quad under feet) */
+    /* Soft shadow */
     {
         Vertex *sv = (Vertex *)sceGuGetMemory(sizeof(Vertex) * 6);
         if (sv) {
-            float s = 0.75f;
+            float s = 0.80f;
             sv[0] = (Vertex){0x88000000, -s, 0.01f, -s};
             sv[1] = (Vertex){0x88000000,  s, 0.01f, -s};
             sv[2] = (Vertex){0x88000000,  s, 0.01f,  s};
@@ -101,61 +107,82 @@ static void drawFighter(float x, float z, float facingAngle,
     }
 
     /* Legs & boots */
-    drawBox(-0.21f,0.25f,0,0.25f,0.55f,0.30f,dark);
-    drawBox( 0.21f,0.25f,0,0.25f,0.55f,0.30f,dark);
-    drawBox(-0.21f,0.035f,0.06f,0.32f,0.16f,0.42f,0xFF101018);
-    drawBox( 0.21f,0.035f,0.06f,0.32f,0.16f,0.42f,0xFF101018);
+    drawBox(-0.20f, 0.28f, 0.0f, 0.22f, 0.56f, 0.28f, pants);
+    drawBox( 0.20f, 0.28f, 0.0f, 0.22f, 0.56f, 0.28f, pants);
+    drawBox(-0.20f, 0.05f, 0.06f, 0.28f, 0.14f, 0.40f, shoe);
+    drawBox( 0.20f, 0.05f, 0.06f, 0.28f, 0.14f, 0.40f, shoe);
 
-    /* Torso */
-    drawBox(0,0.94f + bob,0,0.76f,0.92f,0.42f,dark);
-    drawBox(0,0.98f + bob,-0.225f,0.55f,0.78f,0.045f,jacket);
-    drawBox(0,0.98f + bob,-0.255f,0.055f,0.75f,0.025f,accent);
+    /* Torso + jacket */
+    drawBox(0.0f, 0.96f + bob, 0.0f, 0.70f, 0.88f, 0.38f, pants);
+    drawBox(0.0f, 1.02f + bob + lean, 0.0f, 0.64f, 0.72f, 0.44f, jacket);
+    drawBox(0.0f, 1.02f + bob + lean, -0.24f, 0.45f, 0.65f, 0.03f, accent);
+    drawBox(0.0f, 1.02f + bob + lean,  0.24f, 0.45f, 0.65f, 0.03f, accent);
 
     /* Shoulders */
-    drawBox(-0.43f,1.23f + bob,0,0.24f,0.30f,0.34f,jacket);
-    drawBox( 0.43f,1.23f + bob,0,0.24f,0.30f,0.34f,jacket);
+    drawBox(-0.42f, 1.28f + bob, 0.0f, 0.26f, 0.26f, 0.34f, jacket);
+    drawBox( 0.42f, 1.28f + bob, 0.0f, 0.26f, 0.26f, 0.34f, jacket);
 
-    /* Arms (reach toward -Z, away from camera) */
-    drawBox(-0.49f,armY + bob,0,0.22f,0.65f,0.27f,jacket);
-    drawBox( reach,armY + bob,-reach*0.5f,0.23f,0.65f,0.27f,jacket);
-    drawBox(-0.49f,0.57f + bob,0.02f,0.23f,0.22f,0.29f,dark);
-    drawBox( reach,0.57f + bob,-reach*0.5f + 0.02f,0.24f,0.22f,0.29f,dark);
+    /* Arms */
+    drawBox(-armX, armY + bob, 0.0f, 0.20f, 0.58f, 0.26f, jacket);
+    drawBox( armX, armY + bob, reach * 0.5f, 0.20f, 0.58f, 0.26f, jacket);
+    drawBox(-armX, 0.58f + bob, 0.02f, 0.22f, 0.20f, 0.28f, skin);
+    drawBox( armX, 0.58f + bob, reach * 0.5f + 0.02f, 0.22f, 0.20f, 0.28f, skin);
 
     /* Belt */
-    drawBox(0,0.49f + bob,-0.23f,0.62f,0.10f,0.045f,0xFF707080);
-    drawBox(0,0.49f + bob,-0.26f,0.12f,0.12f,0.035f,accent);
+    drawBox(0.0f, 0.54f + bob, 0.0f, 0.72f, 0.10f, 0.42f, belt);
+    drawBox(0.0f, 0.54f + bob, 0.23f, 0.14f, 0.14f, 0.04f, accent);
 
-    /* Head facing away (-Z) */
-    drawBox(0,1.62f + bob,0,0.48f,0.48f,0.43f,skin);
+    /* Head */
+    drawBox(0.0f, 1.66f + bob, 0.0f, 0.48f, 0.48f, 0.42f, skin);
 
-    /* Hair */
-    drawBox(0,1.88f + bob,0,0.56f,0.20f,0.49f,hair);
-    drawBox(-0.23f,1.78f + bob,0,0.15f,0.27f,0.40f,hair);
-    drawBox( 0.23f,1.78f + bob,0,0.15f,0.27f,0.40f,hair);
-    drawBox(-0.17f,2.02f + bob,0,0.18f,0.20f,0.22f,hair);
-    drawBox( 0.02f,2.04f + bob,0,0.18f,0.22f,0.22f,hair);
-    drawBox( 0.19f,1.99f + bob,0,0.17f,0.18f,0.22f,hair);
+    /* Hair (anime style) */
+    drawBox(0.0f, 1.92f + bob, 0.0f, 0.58f, 0.22f, 0.50f, hair);
+    drawBox(-0.25f, 1.80f + bob, 0.0f, 0.14f, 0.30f, 0.42f, hair);
+    drawBox( 0.25f, 1.80f + bob, 0.0f, 0.14f, 0.30f, 0.42f, hair);
+    drawBox(-0.18f, 2.06f + bob, 0.0f, 0.20f, 0.22f, 0.24f, hair);
+    drawBox( 0.02f, 2.10f + bob, 0.0f, 0.20f, 0.24f, 0.24f, hair);
+    drawBox( 0.20f, 2.04f + bob, 0.0f, 0.18f, 0.20f, 0.24f, hair);
     if (player) {
-        drawBox(0.10f,2.045f + bob,-0.12f,0.12f,0.055f,0.055f,accent);
-        drawBox(-0.22f,1.91f + bob,-0.18f,0.07f,0.12f,0.045f,accent);
+        drawBox(0.12f, 2.10f + bob, -0.14f, 0.12f, 0.06f, 0.06f, accent);
+        drawBox(-0.25f, 1.94f + bob, -0.20f, 0.07f, 0.12f, 0.05f, accent);
     }
+
+    /* Face features on +Z so they point where facingAngle points */
+    drawBox(-0.11f, 1.68f + bob, 0.23f, 0.085f, 0.045f, 0.025f, 0xFF181820);
+    drawBox( 0.11f, 1.68f + bob, 0.23f, 0.085f, 0.045f, 0.025f, 0xFF181820);
+    drawBox( 0.00f, 1.56f + bob, 0.23f, 0.12f, 0.025f, 0.025f, 0xFF6B3F3F);
 
     sceGumPopMatrix();
 }
 
+/* Outdoor open arena */
 static void drawArena(void)
 {
     int i;
-    drawBox(0.0f, -0.18f, 0.0f, 16.0f, 0.30f, 16.0f, 0xFF292333);
-    drawBox(0.0f, -0.01f, 0.0f, 12.0f, 0.04f, 12.0f, 0xFF49334D);
-    for (i = -1; i <= 1; i += 2) {
-        drawBox((float)i * 7.0f, 1.4f, -7.0f, 0.5f, 3.2f, 0.5f, 0xFF702B91);
-        drawBox((float)i * 7.0f, 1.4f,  7.0f, 0.5f, 3.2f, 0.5f, 0xFF702B91);
+    /* Ground far and wide */
+    drawBox(0.0f, -0.20f, 0.0f, 80.0f, 0.30f, 80.0f, 0xFF2A4A2A);
+    /* Central fight ring lighter */
+    drawBox(0.0f, -0.04f, 0.0f, 26.0f, 0.06f, 26.0f, 0xFF3D5E3D);
+    /* Border tiles */
+    for (i = -2; i <= 2; i++) {
+        drawBox((float)i * 8.0f, -0.03f, -13.5f, 7.0f, 0.04f, 0.8f, 0xFF6D8C6D);
+        drawBox((float)i * 8.0f, -0.03f,  13.5f, 7.0f, 0.04f, 0.8f, 0xFF6D8C6D);
+        drawBox(-13.5f, -0.03f, (float)i * 8.0f, 0.8f, 0.04f, 7.0f, 0xFF6D8C6D);
+        drawBox( 13.5f, -0.03f, (float)i * 8.0f, 0.8f, 0.04f, 7.0f, 0xFF6D8C6D);
     }
-    drawBox(0.0f, 3.0f, -7.0f, 14.0f, 0.20f, 0.40f, 0xFF25203B);
+    /* Distant mountains (simple boxes) */
+    drawBox(-20.0f, 1.5f, -30.0f, 14.0f, 7.0f, 6.0f, 0xFF34415A);
+    drawBox( 20.0f, 1.5f, -30.0f, 14.0f, 7.0f, 6.0f, 0xFF34415A);
+    drawBox(  0.0f, 1.0f, -35.0f, 18.0f, 5.0f, 5.0f, 0xFF2B364A);
+    /* Pillars around ring */
+    for (i = -1; i <= 1; i += 2) {
+        drawBox((float)i * 14.0f, 1.6f, -14.0f, 0.6f, 3.6f, 0.6f, 0xFF8A8A99);
+        drawBox((float)i * 14.0f, 1.6f,  14.0f, 0.6f, 3.6f, 0.6f, 0xFF8A8A99);
+        drawBox((float)i * 8.0f,  1.6f, -14.0f, 0.6f, 3.6f, 0.6f, 0xFF8A8A99);
+    }
 }
 
-/* ---------- Sound (procedural PCM) ---------- */
+/* Sound */
 static int soundChannels[3] = {-1, -1, -1};
 static short pcmBuffer[3][2048] __attribute__((aligned(64)));
 
@@ -188,8 +215,8 @@ static void playSound(int ch, float freq, int len)
         sceAudioOutputPannedBlocking(soundChannels[ch], PSP_AUDIO_VOLUME_MAX, PSP_AUDIO_VOLUME_MAX, pcmBuffer[ch]);
 }
 
-/* ---------- HUD ---------- */
-static void drawHud(int hp1, int hp2, int gameOver)
+/* Simple 2D bar HUD */
+static void drawHud(int hp1, int hp2, int gameOver, int playerWon)
 {
     Vertex *v;
     sceGuDisable(GU_DEPTH_TEST);
@@ -222,12 +249,45 @@ static void drawHud(int hp1, int hp2, int gameOver)
     if (gameOver) {
         v = (Vertex *)sceGuGetMemory(sizeof(Vertex) * 6);
         if (v) {
-            v[0] = (Vertex){0xAA000000, 0, 0, 0};
-            v[1] = (Vertex){0xAA000000, SCREEN_WIDTH, 0, 0};
-            v[2] = (Vertex){0xAA000000, SCREEN_WIDTH, SCREEN_HEIGHT, 0};
-            v[3] = (Vertex){0xAA000000, 0, 0, 0};
-            v[4] = (Vertex){0xAA000000, SCREEN_WIDTH, SCREEN_HEIGHT, 0};
-            v[5] = (Vertex){0xAA000000, 0, SCREEN_HEIGHT, 0};
+            unsigned int col = playerWon ? 0xCC002200 : 0xCC220000;
+            v[0] = (Vertex){col, 0, 0, 0};
+            v[1] = (Vertex){col, SCREEN_WIDTH, 0, 0};
+            v[2] = (Vertex){col, SCREEN_WIDTH, SCREEN_HEIGHT, 0};
+            v[3] = (Vertex){col, 0, 0, 0};
+            v[4] = (Vertex){col, SCREEN_WIDTH, SCREEN_HEIGHT, 0};
+            v[5] = (Vertex){col, 0, SCREEN_HEIGHT, 0};
+            sceGumDrawArray(GU_TRIANGLES, GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_2D, 6, 0, v);
+        }
+    }
+    sceGuEnable(GU_DEPTH_TEST);
+}
+
+/* Draw simple menu bars (no text rendering yet) */
+static void drawMenu(int selected)
+{
+    Vertex *v;
+    int i;
+    sceGuDisable(GU_DEPTH_TEST);
+    sceGumMatrixMode(GU_PROJECTION);
+    sceGumLoadIdentity();
+    sceGumOrtho(0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, -1, 1);
+    sceGumMatrixMode(GU_VIEW);
+    sceGumLoadIdentity();
+    sceGumMatrixMode(GU_MODEL);
+    sceGumLoadIdentity();
+
+    for (i = 0; i < 4; i++) {
+        v = (Vertex *)sceGuGetMemory(sizeof(Vertex) * 6);
+        if (v) {
+            unsigned int col = (i == selected) ? 0xFF2050FF : 0xFF404050;
+            float y0 = 200.0f - i * 36.0f;
+            float y1 = y0 + 26.0f;
+            v[0] = (Vertex){col, 140, y0, 0};
+            v[1] = (Vertex){col, 340, y0, 0};
+            v[2] = (Vertex){col, 340, y1, 0};
+            v[3] = (Vertex){col, 140, y0, 0};
+            v[4] = (Vertex){col, 340, y1, 0};
+            v[5] = (Vertex){col, 140, y1, 0};
             sceGumDrawArray(GU_TRIANGLES, GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_2D, 6, 0, v);
         }
     }
@@ -237,8 +297,10 @@ static void drawHud(int hp1, int hp2, int gameOver)
 int main(void)
 {
     SceCtrlData pad, lastPad;
-    float playerX = -2.0f, playerZ = 2.0f;
-    float enemyX = 2.0f, enemyZ = -2.0f;
+    int state = 0; /* 0 = Menu, 1 = Playing, 2 = Game Over */
+    int menuSel = 0;
+    float playerX = -3.0f, playerZ = 3.0f;
+    float enemyX = 3.0f, enemyZ = -3.0f;
     float playerFacing = 3.14159f;
     float enemyFacing = 0.0f;
     int playerHp = 100, enemyHp = 100;
@@ -246,9 +308,9 @@ int main(void)
     int blocking = 0;
     int attackCooldown = 0, enemyCooldown = 0;
     int hitstop = 0;
-    int gameOver = 0, gameOverTimer = 0;
     int hurtTimer = 0, enemyHurtTimer = 0;
-    float camX = 0.0f, camZ = 12.0f;
+    int gameOverTimer = 0;
+    float camX = 0.0f, camZ = 14.0f;
 
     sceCtrlSetSamplingCycle(0);
     sceCtrlSetSamplingMode(PSP_CTRL_MODE_ANALOG);
@@ -267,7 +329,7 @@ int main(void)
     sceGuDepthFunc(GU_GEQUAL);
     sceGuDisable(GU_CULL_FACE);
     sceGuDisable(GU_TEXTURE_2D);
-    sceGuClearColor(0xFF180A20);
+    sceGuClearColor(0xFF181420);
     sceGuClearDepth(0);
     sceGuClear(GU_COLOR_BUFFER_BIT | GU_DEPTH_BUFFER_BIT);
     sceGuFinish();
@@ -282,132 +344,159 @@ int main(void)
         sceCtrlReadBufferPositive(&pad, 1);
         animPhase += 0.08f;
 
-        if (hitstop > 0) {
-            hitstop--;
-        } else if (!gameOver) {
+        if (state == 0) {
+            if ((pad.Buttons & PSP_CTRL_UP) && !(lastPad.Buttons & PSP_CTRL_UP)) {
+                menuSel = (menuSel + 3) % 4;
+            }
+            if ((pad.Buttons & PSP_CTRL_DOWN) && !(lastPad.Buttons & PSP_CTRL_DOWN)) {
+                menuSel = (menuSel + 1) % 4;
+            }
+            if ((pad.Buttons & PSP_CTRL_CROSS) && !(lastPad.Buttons & PSP_CTRL_CROSS)) {
+                if (menuSel == 0) { /* Start */
+                    state = 1;
+                    playerX = -3.0f; playerZ = 3.0f;
+                    enemyX = 3.0f; enemyZ = -3.0f;
+                    playerHp = 100; enemyHp = 100;
+                } else if (menuSel == 1) { /* Settings */
+                    language = 1 - language;
+                } else if (menuSel == 2) { /* Difficulty */
+                    difficulty = (difficulty + 1) % 3;
+                } else if (menuSel == 3) { /* Exit */
+                    break;
+                }
+            }
+        } else if (state == 1) {
             float dx = enemyX - playerX, dz = enemyZ - playerZ;
             float dist = sqrtf(dx*dx + dz*dz);
             if (dist > 0.001f) playerFacing = atan2f(dx, dz) + 3.14159f;
             if (dist > 0.001f) enemyFacing  = atan2f(-dx, -dz) + 3.14159f;
 
-            blocking = (pad.Buttons & PSP_CTRL_SQUARE) ? 1 : 0;
+            if (hitstop > 0) {
+                hitstop--;
+            } else {
+                blocking = (pad.Buttons & PSP_CTRL_SQUARE) ? 1 : 0;
 
-            float mvx = ((float)pad.Lx - 128.0f) / 128.0f;
-            float mvz = -((float)pad.Ly - 128.0f) / 128.0f;
-            if (!attacking) {
-                float sideX = -dz / dist;
-                float sideZ =  dx / dist;
-                playerX += (mvx * sideX + mvz * (dx/dist)) * 0.075f;
-                playerZ += (mvx * sideZ + mvz * (dz/dist)) * 0.075f;
-                if (playerX < -6.5f) playerX = -6.5f;
-                if (playerX >  6.5f) playerX =  6.5f;
-                if (playerZ < -6.5f) playerZ = -6.5f;
-                if (playerZ >  6.5f) playerZ =  6.5f;
-            }
+                float mvx = ((float)pad.Lx - 128.0f) / 128.0f;
+                float mvz = -((float)pad.Ly - 128.0f) / 128.0f;
+                if (!attacking) {
+                    float sideX = -dz / dist;
+                    float sideZ =  dx / dist;
+                    playerX += (mvx * sideX + mvz * (dx/dist)) * 0.075f;
+                    playerZ += (mvx * sideZ + mvz * (dz/dist)) * 0.075f;
+                    /* Clamp to big field bounds */
+                    if (playerX < -11.0f) playerX = -11.0f;
+                    if (playerX >  11.0f) playerX =  11.0f;
+                    if (playerZ < -11.0f) playerZ = -11.0f;
+                    if (playerZ >  11.0f) playerZ =  11.0f;
+                }
 
-            if (attackCooldown == 0) {
-                if ((pad.Buttons & PSP_CTRL_CROSS) && !(lastPad.Buttons & PSP_CTRL_CROSS)) {
-                    attacking = 1; attackCooldown = 18;
-                } else if ((pad.Buttons & PSP_CTRL_TRIANGLE) && !(lastPad.Buttons & PSP_CTRL_TRIANGLE)) {
-                    attacking = 2; attackCooldown = 26;
+                if (attackCooldown == 0) {
+                    if ((pad.Buttons & PSP_CTRL_CROSS) && !(lastPad.Buttons & PSP_CTRL_CROSS)) {
+                        attacking = 1; attackCooldown = 18;
+                    } else if ((pad.Buttons & PSP_CTRL_TRIANGLE) && !(lastPad.Buttons & PSP_CTRL_TRIANGLE)) {
+                        attacking = 2; attackCooldown = 26;
+                    }
+                }
+                if (attackCooldown > 0) attackCooldown--;
+                if (attacking && attackCooldown == (attacking == 1 ? 10 : 18)) {
+                    float range = (attacking == 1) ? 1.35f : 1.7f;
+                    if (dist < range && enemyHp > 0) {
+                        enemyHp -= (attacking == 1) ? 10 : 16;
+                        if (enemyHp < 0) enemyHp = 0;
+                        hitstop = 5;
+                        camShake = 0.25f;
+                        enemyHurtTimer = 8;
+                        playSound(0, 120.0f, 128);
+                    }
+                }
+                if (attacking && attackCooldown == 0) attacking = 0;
+                if (enemyHurtTimer > 0) enemyHurtTimer--;
+
+                if (enemyHp > 0 && !enemyAttacking) {
+                    if (dist > 1.6f) {
+                        enemyX += dx / dist * 0.028f;
+                        enemyZ += dz / dist * 0.028f;
+                    } else if (enemyCooldown == 0) {
+                        enemyAttacking = 1; enemyCooldown = 55;
+                    }
+                }
+                if (enemyCooldown > 0) enemyCooldown--;
+                if (enemyAttacking && enemyCooldown == 40) {
+                    if (dist < 1.6f) {
+                        int dmg = 9;
+                        if (blocking) dmg = 2;
+                        playerHp -= dmg;
+                        if (playerHp < 0) playerHp = 0;
+                        hitstop = 5;
+                        camShake = 0.2f;
+                        hurtTimer = 8;
+                        playSound(1, 90.0f, 128);
+                    }
+                }
+                if (enemyAttacking && enemyCooldown == 0) enemyAttacking = 0;
+                if (hurtTimer > 0) hurtTimer--;
+
+                if (playerHp <= 0 || enemyHp <= 0) {
+                    state = 2;
+                    gameOverTimer = 180;
+                    playSound(2, 60.0f, 512);
                 }
             }
-            if (attackCooldown > 0) attackCooldown--;
-            if (attacking && attackCooldown == (attacking == 1 ? 10 : 18)) {
-                float range = (attacking == 1) ? 1.35f : 1.7f;
-                if (dist < range && enemyHp > 0) {
-                    enemyHp -= (attacking == 1) ? 10 : 16;
-                    if (enemyHp < 0) enemyHp = 0;
-                    hitstop = 5;
-                    camShake = 0.25f;
-                    enemyHurtTimer = 8;
-                    playSound(0, 120.0f, 128);
-                }
-            }
-            if (attacking && attackCooldown == 0) attacking = 0;
-            if (enemyHurtTimer > 0) enemyHurtTimer--;
-
-            if (enemyHp > 0 && !enemyAttacking) {
-                if (dist > 1.6f) {
-                    enemyX += dx / dist * 0.028f;
-                    enemyZ += dz / dist * 0.028f;
-                } else if (enemyCooldown == 0) {
-                    enemyAttacking = 1; enemyCooldown = 55;
-                }
-            }
-            if (enemyCooldown > 0) enemyCooldown--;
-            if (enemyAttacking && enemyCooldown == 40) {
-                if (dist < 1.6f) {
-                    int dmg = 9;
-                    if (blocking) dmg = 2;
-                    playerHp -= dmg;
-                    if (playerHp < 0) playerHp = 0;
-                    hitstop = 5;
-                    camShake = 0.2f;
-                    hurtTimer = 8;
-                    playSound(1, 90.0f, 128);
-                }
-            }
-            if (enemyAttacking && enemyCooldown == 0) enemyAttacking = 0;
-            if (hurtTimer > 0) hurtTimer--;
-
-            if (playerHp <= 0 || enemyHp <= 0) {
-                gameOver = 1; gameOverTimer = 180;
-                playSound(2, 60.0f, 512);
-            }
-        } else {
+        } else if (state == 2) {
             gameOverTimer--;
             if (gameOverTimer <= 0) {
-                playerX = -2.0f; playerZ = 2.0f;
-                enemyX = 2.0f; enemyZ = -2.0f;
+                state = 1;
+                playerX = -3.0f; playerZ = 3.0f;
+                enemyX = 3.0f; enemyZ = -3.0f;
                 playerHp = 100; enemyHp = 100;
-                gameOver = 0;
             }
         }
 
         if ((pad.Buttons & PSP_CTRL_START) && !(lastPad.Buttons & PSP_CTRL_START)) {
-            playerX = -2.0f; playerZ = 2.0f;
-            enemyX = 2.0f; enemyZ = -2.0f;
-            playerHp = 100; enemyHp = 100;
-            gameOver = 0; gameOverTimer = 0;
+            if (state == 1) state = 0;
         }
 
         lastPad = pad;
 
-        float midX = (playerX + enemyX) * 0.5f;
-        float midZ = (playerZ + enemyZ) * 0.5f;
-        float targetCamX = midX;
-        float targetCamZ = midZ + 11.5f;
-        camX += (targetCamX - camX) * 0.1f;
-        camZ += (targetCamZ - camZ) * 0.1f;
-        float shakeX = (camShake > 0.001f) ? (sinf(animPhase * 97.0f) * camShake) : 0.0f;
-        float shakeY = (camShake > 0.001f) ? (cosf(animPhase * 71.0f) * camShake) : 0.0f;
-        if (camShake > 0.0f) camShake *= 0.85f;
-
+        /* Render */
         sceGuStart(GU_DIRECT, displayList);
-        sceGuClearColor(0xFF180A20);
+        sceGuClearColor(0xFF181420);
         sceGuClearDepth(0);
         sceGuClear(GU_COLOR_BUFFER_BIT | GU_DEPTH_BUFFER_BIT);
 
-        sceGumMatrixMode(GU_PROJECTION);
-        sceGumLoadIdentity();
-        sceGumPerspective(46.0f, 16.0f / 9.0f, 0.5f, 100.0f);
-        sceGumMatrixMode(GU_VIEW);
-        sceGumLoadIdentity();
-        {
-            ScePspFVector3 eye = {camX + shakeX, 5.0f + shakeY, camZ};
-            ScePspFVector3 center = {midX, 1.0f, midZ};
-            ScePspFVector3 up = {0.0f, 1.0f, 0.0f};
-            sceGumLookAt(&eye, &center, &up);
+        if (state == 0) {
+            drawMenu(menuSel);
+        } else {
+            float midX = (playerX + enemyX) * 0.5f;
+            float midZ = (playerZ + enemyZ) * 0.5f;
+            float targetCamX = midX;
+            float targetCamZ = midZ + 13.0f;
+            camX += (targetCamX - camX) * 0.1f;
+            camZ += (targetCamZ - camZ) * 0.1f;
+            float shakeX = (camShake > 0.001f) ? (sinf(animPhase * 97.0f) * camShake) : 0.0f;
+            float shakeY = (camShake > 0.001f) ? (cosf(animPhase * 71.0f) * camShake) : 0.0f;
+            if (camShake > 0.0f) camShake *= 0.85f;
+
+            sceGumMatrixMode(GU_PROJECTION);
+            sceGumLoadIdentity();
+            sceGumPerspective(46.0f, 16.0f / 9.0f, 0.5f, 200.0f);
+            sceGumMatrixMode(GU_VIEW);
+            sceGumLoadIdentity();
+            {
+                ScePspFVector3 eye = {camX + shakeX, 5.5f + shakeY, camZ};
+                ScePspFVector3 center = {midX, 1.0f, midZ};
+                ScePspFVector3 up = {0.0f, 1.0f, 0.0f};
+                sceGumLookAt(&eye, &center, &up);
+            }
+            sceGumMatrixMode(GU_MODEL);
+            sceGumLoadIdentity();
+
+            drawArena();
+            if (playerHp > 0) drawFighter(playerX, playerZ, playerFacing, 1, attacking, blocking, hurtTimer > 0);
+            if (enemyHp > 0)  drawFighter(enemyX, enemyZ, enemyFacing, 0, enemyAttacking, 0, enemyHurtTimer > 0);
+
+            drawHud(playerHp, enemyHp, state == 2, enemyHp == 0);
         }
-        sceGumMatrixMode(GU_MODEL);
-        sceGumLoadIdentity();
-
-        drawArena();
-        if (playerHp > 0) drawFighter(playerX, playerZ, playerFacing, 1, attacking, blocking, hurtTimer > 0);
-        if (enemyHp > 0)  drawFighter(enemyX, enemyZ, enemyFacing, 0, enemyAttacking, 0, enemyHurtTimer > 0);
-
-        drawHud(playerHp, enemyHp, gameOver);
 
         sceGuFinish();
         sceGuSync(0, 0);
