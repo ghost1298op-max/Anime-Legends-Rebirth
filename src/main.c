@@ -38,7 +38,7 @@ static float camShake = 0.0f;
 static float animPhase = 0.0f;
 static int language = 0;
 
-/* ---------- Tiny 5x7 bitmap font ---------- */
+/* Font 5x7 */
 static const unsigned char font5x7[96][5] = {
     {0,0,0,0,0},{0,0,0x5F,0,0},{0,7,0,7,0},{0x14,0x7F,0x14,0x7F,0x14},
     {0x24,0x2A,0x7F,0x2A,0x12},{0x23,0x13,0x08,0x64,0x62},{0x36,0x49,0x55,0x22,0x50},
@@ -106,7 +106,7 @@ static void drawBox(float x, float y, float z, float sx, float sy, float sz, uns
     sceGumPopMatrix();
 }
 
-/* Fighter with clear punch/kick animation phases (phase: 0 idle, 1 windup, 2 extend, 3 return) */
+/* Fighter with animated punch/kick */
 static void drawFighter(float x, float z, float facing, int player,
                         int attackType, int attackPhase, int blocking, int hurt, int walk, float jumpY) {
     unsigned int jacket = player ? 0xFF1E46B4 : 0xFFC84B20;
@@ -119,18 +119,15 @@ static void drawFighter(float x, float z, float facing, int player,
 
     float bob = sinf(animPhase * 2.0f + (player ? 0.0f : 1.5f)) * 0.02f;
     float swing = walk ? sinf(animPhase * 8.0f) * 0.35f : 0.0f;
+    float reach = 0.45f, armY = 0.88f, armX = 0.42f, lean = 0.0f, bodyForward = 0.0f, legLift = 0.0f;
 
-    /* Base pose */
-    float reach = 0.45f, armY = 0.88f, armX = 0.42f, lean = 0.0f, bodyForward = 0.0f;
-    float legLift = 0.0f;
-
-    if (attackType == 1) { /* punch */
-        if (attackPhase == 1) { reach = 0.20f; lean = -0.05f; }        /* windup */
-        else if (attackPhase == 2) { reach = 1.15f; armY = 1.05f; armX = 0.25f; lean = 0.12f; bodyForward = 0.18f; } /* extend */
+    if (attackType == 1) {
+        if (attackPhase == 1) { reach = 0.20f; lean = -0.05f; }
+        else if (attackPhase == 2) { reach = 1.20f; armY = 1.05f; armX = 0.25f; lean = 0.12f; bodyForward = 0.18f; }
         else if (attackPhase == 3) { reach = 0.70f; lean = 0.05f; bodyForward = 0.08f; }
-    } else if (attackType == 2) { /* kick */
+    } else if (attackType == 2) {
         if (attackPhase == 1) { legLift = 0.25f; lean = -0.04f; }
-        else if (attackPhase == 2) { legLift = 0.70f; lean = 0.10f; bodyForward = 0.15f; }
+        else if (attackPhase == 2) { legLift = 0.75f; lean = 0.10f; bodyForward = 0.16f; }
         else if (attackPhase == 3) { legLift = 0.30f; }
     } else if (blocking) {
         reach = 0.15f; armX = 0.28f; armY = 1.00f;
@@ -157,7 +154,6 @@ static void drawFighter(float x, float z, float facing, int player,
         }
     }
 
-    /* Apply forward lean / body push during strike */
     sceGumPushMatrix();
     {
         ScePspFVector3 bodyOff = {0.0f, 0.0f, bodyForward};
@@ -224,7 +220,7 @@ static void drawArena(void) {
     drawBox(  0.0f, 2.0f, -45.0f, 26.0f, 8.0f, 8.0f, 0xFF415A7A);
 }
 
-/* Sound (procedural placeholder) */
+/* Sound placeholder */
 static int soundCh[3] = {-1,-1,-1};
 static short pcmBuf[3][2048] __attribute__((aligned(64)));
 static void initSound(void) {
@@ -331,11 +327,6 @@ static void drawMenu(int selected, int roundsToWin, int lang) {
     sceGumMatrixMode(GU_VIEW); sceGumLoadIdentity();
     sceGumMatrixMode(GU_MODEL); sceGumLoadIdentity();
 
-    /* 4 menu buttons from top to bottom:
-       0: START FIGHT
-       1: LANGUAGE
-       2: ROUNDS BEST
-       3: EXIT */
     const char *labels[4];
     if (lang == 0) {
         labels[0] = "START FIGHT";
@@ -350,7 +341,7 @@ static void drawMenu(int selected, int roundsToWin, int lang) {
     }
 
     for (int i = 0; i < 4; i++) {
-        int idx = 3 - i; /* top-to-bottom mapping */
+        int idx = 3 - i;
         v = (Vertex *)sceGuGetMemory(sizeof(Vertex) * 6);
         if (v) {
             unsigned int col = (idx == selected) ? 0xFF2050FF : 0xFF404050;
@@ -360,11 +351,8 @@ static void drawMenu(int selected, int roundsToWin, int lang) {
             sceGumDrawArray(GU_TRIANGLES, GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_2D, 6, 0, v);
         }
         char line[32];
-        if (idx == 2) {
-            sprintf(line, "%s %d", labels[idx], roundsToWin * 2 + 1);
-        } else {
-            sprintf(line, "%s", labels[idx]);
-        }
+        if (idx == 2) sprintf(line, "%s %d", labels[idx], roundsToWin * 2 + 1);
+        else sprintf(line, "%s", labels[idx]);
         drawText(line, 136, 180.0f - i * 40.0f + 9.0f, 0xFFFFFFFF);
     }
 
@@ -373,7 +361,6 @@ static void drawMenu(int selected, int roundsToWin, int lang) {
     sceGuEnable(GU_DEPTH_TEST);
 }
 
-/* Prevent overlap */
 static void resolveCollision(float *px, float *pz, float *ex, float *ez, float minDist) {
     float dx = *ex - *px, dz = *ez - *pz;
     float d = sqrtf(dx*dx + dz*dz);
@@ -385,12 +372,11 @@ static void resolveCollision(float *px, float *pz, float *ex, float *ez, float m
     }
 }
 
-/* Tekken-style straight-line fighter control */
 int main(void) {
     SceCtrlData pad, lastPad;
     int state = 0, menuSel = 0;
-    float playerX = -1.5f, playerZ = 1.5f, playerJumpY = 0.0f, playerVelY = 0.0f;
-    float enemyX = 1.5f, enemyZ = -1.5f;
+    float playerX = -1.5f, playerZ = 0.0f, playerJumpY = 0.0f, playerVelY = 0.0f;
+    float enemyX = 1.5f, enemyZ = 0.0f;
     float playerFacing = 3.14159f, enemyFacing = 0.0f;
     int playerHp = 100, enemyHp = 100;
     int attackType = 0, attackPhase = 0, attackTimer = 0;
@@ -445,7 +431,7 @@ int main(void) {
             if ((pad.Buttons & PSP_CTRL_CROSS) && !(lastPad.Buttons & PSP_CTRL_CROSS)) {
                 if (menuSel == 0) {
                     state = 1;
-                    playerX=-1.5f; playerZ=1.5f; enemyX=1.5f; enemyZ=-1.5f;
+                    playerX=-1.5f; playerZ=0.0f; enemyX=1.5f; enemyZ=0.0f;
                     playerHp=100; enemyHp=100;
                     wins1=0; wins2=0; roundNum=1; matchOver=0; roundOver=0;
                     timeCounter = roundTime * 60;
@@ -461,41 +447,41 @@ int main(void) {
                 if (roundOverTimer <= 0) {
                     if (matchOver) { state = 0; }
                     else {
-                        playerX=-1.5f; playerZ=1.5f; enemyX=1.5f; enemyZ=-1.5f;
+                        playerX=-1.5f; playerZ=0.0f; enemyX=1.5f; enemyZ=0.0f;
                         playerHp=100; enemyHp=100;
                         roundOver = 0; roundNum++;
                         timeCounter = roundTime * 60;
                     }
                 }
             } else {
-                /* Face each other */
-                {
-                    float dx = enemyX - playerX, dz = enemyZ - playerZ;
-                    float dist = sqrtf(dx*dx + dz*dz);
-                    if (dist > 0.001f) {
-                        playerFacing = atan2f(dx, dz);
-                        enemyFacing  = atan2f(-dx, -dz);
-                    }
-                }
                 float dx = enemyX - playerX, dz = enemyZ - playerZ;
                 float dist = sqrtf(dx*dx + dz*dz);
+                if (dist > 0.001f) {
+                    playerFacing = atan2f(dx, dz);
+                    enemyFacing  = atan2f(-dx, -dz);
+                }
 
                 if (hitstop > 0) { hitstop--; }
                 else {
                     blocking = (pad.Buttons & PSP_CTRL_SQUARE) ? 1 : 0;
 
-                    /* Straight-line Tekken-like control:
-                       Up/Down = approach/retreat along X? Actually let's use:
-                       Left/Right = x (world X), Up/Down = z (world Z).
-                       Fighter stays facing enemy automatically. */
+                    /* Simple Tekken-style: X = left/right strafe; Y = forward/back along enemy axis */
                     float mvx = ((float)pad.Lx - 128.0f) / 128.0f;
                     float mvz = -((float)pad.Ly - 128.0f) / 128.0f;
+
+                    /* Movement axis: forward is toward enemy, strafe is perpendicular */
+                    float fwdX = dx / dist, fwdZ = dz / dist;
+                    float sideX = -fwdZ, sideZ = fwdX;
+
                     playerWalk = 0;
                     if (attackType == 0) {
-                        playerX += mvx * 0.07f;
-                        playerZ += mvz * 0.07f;
+                        float moveFwd = mvz * 0.07f;
+                        float moveSide = mvx * 0.07f;
+                        playerX += fwdX * moveFwd + sideX * moveSide;
+                        playerZ += fwdZ * moveFwd + sideZ * moveSide;
                         if (fabsf(mvx) > 0.1f || fabsf(mvz) > 0.1f) playerWalk = 1;
                     }
+
                     if ((pad.Buttons & PSP_CTRL_RTRIGGER) && !(lastPad.Buttons & PSP_CTRL_RTRIGGER) && playerJumpY == 0.0f) {
                         playerVelY = 0.20f;
                     }
@@ -503,7 +489,7 @@ int main(void) {
                     playerJumpY += playerVelY;
                     if (playerJumpY < 0.0f) { playerJumpY = 0.0f; playerVelY = 0.0f; }
 
-                    /* Player attacks */
+                    /* Attack input */
                     if (attackType == 0) {
                         if ((pad.Buttons & PSP_CTRL_CROSS) && !(lastPad.Buttons & PSP_CTRL_CROSS)) {
                             attackType = 1; attackPhase = 1; attackTimer = 20;
@@ -518,7 +504,7 @@ int main(void) {
                         else if (attackTimer <= 0) { attackType = 0; attackPhase = 0; }
 
                         if (attackPhase == 2 && attackTimer == 15) {
-                            float range = (attackType == 1) ? 1.5f : 1.9f;
+                            float range = (attackType == 1) ? 1.7f : 2.1f;
                             if (dist < range && enemyHp > 0) {
                                 enemyHp -= (attackType == 1) ? 10 : 16;
                                 if (enemyHp < 0) enemyHp = 0;
@@ -529,12 +515,12 @@ int main(void) {
                     }
                     if (enemyHurtTimer > 0) enemyHurtTimer--;
 
-                    /* Enemy AI: approach and strike, keep facing */
+                    /* Enemy AI: approaches player and attacks when close */
                     enemyWalk = 0;
                     if (enemyAttackType == 0 && enemyHp > 0) {
-                        if (dist > 1.8f) {
-                            enemyX += dx / dist * 0.030f;
-                            enemyZ += dz / dist * 0.030f;
+                        if (dist > 1.9f) {
+                            enemyX += fwdX * 0.028f;
+                            enemyZ += fwdZ * 0.028f;
                             enemyWalk = 1;
                         } else if (enemyAttackType == 0) {
                             enemyAttackType = 1; enemyAttackPhase = 1; enemyAttackTimer = 22;
@@ -547,7 +533,7 @@ int main(void) {
                         else if (enemyAttackTimer <= 0) { enemyAttackType = 0; enemyAttackPhase = 0; }
 
                         if (enemyAttackPhase == 2 && enemyAttackTimer == 17) {
-                            if (dist < 1.6f) {
+                            if (dist < 1.7f) {
                                 int dmg = blocking ? 2 : 9;
                                 playerHp -= dmg; if (playerHp < 0) playerHp = 0;
                                 hitstop = 5; camShake = 0.18f; hurtTimer = 8;
@@ -557,17 +543,17 @@ int main(void) {
                     }
                     if (hurtTimer > 0) hurtTimer--;
 
-                    resolveCollision(&playerX, &playerZ, &enemyX, &enemyZ, 1.2f);
+                    resolveCollision(&playerX, &playerZ, &enemyX, &enemyZ, 0.9f);
 
-                    /* Clamp */
-                    if (playerX < -15.0f) playerX = -15.0f;
-                    if (playerX >  15.0f) playerX =  15.0f;
-                    if (playerZ < -15.0f) playerZ = -15.0f;
-                    if (playerZ >  15.0f) playerZ =  15.0f;
-                    if (enemyX < -15.0f) enemyX = -15.0f;
-                    if (enemyX >  15.0f) enemyX =  15.0f;
-                    if (enemyZ < -15.0f) enemyZ = -15.0f;
-                    if (enemyZ >  15.0f) enemyZ =  15.0f;
+                    /* Clamp inside arena */
+                    if (playerX < -14.0f) playerX = -14.0f;
+                    if (playerX >  14.0f) playerX =  14.0f;
+                    if (playerZ < -14.0f) playerZ = -14.0f;
+                    if (playerZ >  14.0f) playerZ =  14.0f;
+                    if (enemyX < -14.0f) enemyX = -14.0f;
+                    if (enemyX >  14.0f) enemyX =  14.0f;
+                    if (enemyZ < -14.0f) enemyZ = -14.0f;
+                    if (enemyZ >  14.0f) enemyZ =  14.0f;
 
                     /* Timer */
                     timeCounter--;
