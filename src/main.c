@@ -126,12 +126,12 @@ static void drawHud(int hp1, int hp2)
 {
     Vertex *v;
     sceGuDisable(GU_DEPTH_TEST);
-    sceGuMatrixMode(GU_PROJECTION);
+    sceGumMatrixMode(GU_PROJECTION);
     sceGumLoadIdentity();
     sceGumOrtho(0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, -1, 1);
-    sceGuMatrixMode(GU_VIEW);
+    sceGumMatrixMode(GU_VIEW);
     sceGumLoadIdentity();
-    sceGuMatrixMode(GU_MODEL);
+    sceGumMatrixMode(GU_MODEL);
     sceGumLoadIdentity();
 
     v = (Vertex *)sceGuGetMemory(sizeof(Vertex) * 12);
