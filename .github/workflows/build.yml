@@ -16,23 +16,58 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Install ISO tools
-        run: |
-          apt-get update
-          apt-get install -y genisoimage
+        run: apk add python3 make xorriso
 
       - name: Build PSP Game
         run: make
 
       - name: Package ISO
         run: |
-          mkdir -p iso_root/PSP_GAME/SYSDIR
-          cp EBOOT.PBP iso_root/PSP_GAME/SYSDIR/EBOOT.BIN
-          cat > iso_root/PSP_GAME/PARAM.SFO << 'EOF'
-          placeholder
-          EOF
-          genisoimage -R -J -l -V "ANIME_LEGENDS" -o AnimeLegendsRebirth.iso iso_root
+          python3 - << 'PY'
+          import os, struct
 
-      - name: Upload PSP Build
+          entries = [
+              ('CATEGORY', 'UG'),
+              ('DISC_ID', 'UCJS10041'),
+              ('DISC_VERSION', '1.00'),
+              ('PARENTAL_LEVEL', '1'),
+              ('PSP_SYSTEM_VER', '1.00'),
+              ('REGION', '1'),
+              ('TITLE', 'Anime Legends Rebirth'),
+          ]
+
+          header_size = 20
+          key_table_size = sum(len(k)+1 for k,v in entries)
+          data_table_size = sum(len(v)+1 for k,v in entries)
+          entries_size = 16 * len(entries)
+
+          cur_key = header_size + entries_size
+          cur_data = cur_key + key_table_size
+
+          entries_data = b''
+          keys_data = b''
+          vals_data = b''
+
+          for k, v in entries:
+              entries_data += struct.pack('<HHII', 0, 0, cur_key, cur_data)
+              keys_data += k.encode() + b'\x00'
+              vals_data += v.encode() + b'\x00'
+              cur_key += len(k) + 1
+              cur_data += len(v) + 1
+
+          sfo = struct.pack('<4sIIII', b'\x00PSF', 0x00000101,
+                            header_size + entries_size + key_table_size + data_table_size,
+                            len(entries), 0)
+          sfo += entries_data + keys_data + vals_data
+
+          os.makedirs('iso_root/PSP_GAME/SYSDIR', exist_ok=True)
+          open('iso_root/PSP_GAME/PARAM.SFO', 'wb').write(sfo)
+          open('iso_root/PSP_GAME/SYSDIR/EBOOT.BIN', 'wb').write(open('rebirth.elf', 'rb').read())
+          print('PSP_GAME structure created')
+          PY
+          xorriso -as mkisofs -R -J -V "ANIME_LEGENDS" -o AnimeLegendsRebirth.iso iso_root
+
+      - name: Upload Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: Anime-Legends-Rebirth-ISO
